@@ -173,3 +173,13 @@ fn library_graph_items_work_in_material_function_and_embedded_canvases() {
         assert_eq!(target.items(&session).unwrap().pins[0].name, "Checkpoint & <finish>");
     }
 }
+
+#[test]
+fn frame_commands_reject_invalid_supplied_color() {
+    let mut session = new_session();
+    assert!(execute(&mut session, "graph.frame.add", &json!({"color": "##ff0000"})).is_err());
+    let frame = execute(&mut session, "graph.frame.add", &json!({"color": "#ff0000"})).unwrap()["id"].as_u64().unwrap();
+    let original = session.pkg.clone();
+    assert!(execute(&mut session, "graph.frame.edit", &json!({"id": frame, "title": "New", "color": "##00ff00"})).is_err());
+    assert_eq!(session.pkg, original);
+}

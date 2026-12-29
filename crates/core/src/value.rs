@@ -158,7 +158,8 @@ impl Value {
             }
             Value::Gradient(_) => {
                 let keys: Vec<(f32, serde_json::Value)> = serde_json::from_value(j.clone()).ok()?;
-                let mut g = Gradient { keys: keys.iter().filter_map(|(p, c)| Some(GradientKey::new(*p, parse_color(c)?))).collect() };
+                let keys: Option<Vec<GradientKey>> = keys.iter().map(|(p, c)| Some(GradientKey::new(*p, parse_color(c)?))).collect();
+                let mut g = Gradient { keys: keys? };
                 g.sort();
                 Value::Gradient(g)
             }
@@ -179,4 +180,16 @@ fn parse_integers<const COUNT: usize>(value: &serde_json::Value) -> Option<[i32;
     }
 
     Some(result)
+}
+
+#[cfg(test)]
+mod gradient_color_tests {
+    use super::*;
+
+    #[test]
+    fn gradient_with_invalid_color_is_rejected() {
+        let current = Value::Gradient(Gradient { keys: vec![] });
+        assert!(current.coerce_json(&serde_json::json!([[0, "##ff0000"], [1, "#0000ff"]])).is_none());
+        assert!(current.coerce_json(&serde_json::json!([[0, "#ff0000"], [1, "#0000ff"]])).is_some());
+    }
 }

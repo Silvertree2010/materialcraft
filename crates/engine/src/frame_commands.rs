@@ -27,8 +27,12 @@ fn rect_of(parameters: &J) -> Option<[f32; 4]> {
     (value.len() == 4).then(|| [value[0].clamp(-1e7, 1e7), value[1].clamp(-1e7, 1e7), value[2].clamp(10.0, 1e6), value[3].clamp(10.0, 1e6)])
 }
 
-fn color_of(parameters: &J) -> Option<[f32; 4]> {
-    materialcraft_core::parse_color(parameters.get("color")?)
+/// `Ok(None)` when `color` is omitted; an error when it is supplied but invalid.
+fn color_of(command: &str, parameters: &J) -> Result<Option<[f32; 4]>> {
+    match parameters.get("color") {
+        None => Ok(None),
+        Some(value) => materialcraft_core::parse_color(value).map(Some).ok_or_else(|| bad(command, "`color` is not a valid colour")),
+    }
 }
 
 fn frame_add(session: &mut Session, parameters: &J) -> Result<J> {
@@ -41,7 +45,8 @@ fn frame_add(session: &mut Session, parameters: &J) -> Result<J> {
     };
 
     let title = strp(parameters, "title").unwrap_or("Frame").to_string();
-    let color = color_of(parameters).unwrap_or([materialcraft_core::srgb_to_linear(0.102), materialcraft_core::srgb_to_linear(0.553), 1.0, 0.251]);
+    let color =
+        color_of("graph.frame.add", parameters)?.unwrap_or([materialcraft_core::srgb_to_linear(0.102), materialcraft_core::srgb_to_linear(0.553), 1.0, 0.251]);
     let title_visible = boolp(parameters, "titleVisible").unwrap_or(true);
     let description = strp(parameters, "description").unwrap_or("").to_string();
 
@@ -60,6 +65,7 @@ fn frame_add(session: &mut Session, parameters: &J) -> Result<J> {
 fn frame_edit(session: &mut Session, parameters: &J) -> Result<J> {
     let target = crate::AnnotationTarget::resolve(session, parameters)?;
     let id = u64p(parameters, "id").ok_or_else(|| bad("graph.frame.edit", "`id` is required"))?;
+    let color = color_of("graph.frame.edit", parameters)?;
 
     session.edit_merged(&format!("frame:{target:?}:{id}"), "Edit frame", |session| {
         let mut items = target.items(session)?;
@@ -76,7 +82,7 @@ fn frame_edit(session: &mut Session, parameters: &J) -> Result<J> {
         if let Some(rect) = rect_of(parameters) {
             frame.rect = rect;
         }
-        if let Some(color) = color_of(parameters) {
+        if let Some(color) = color {
             frame.color = color;
         }
 
