@@ -19,8 +19,9 @@ impl DocumentHistory {
         self.edits = self.edits.wrapping_add(1);
 
         self.mark_saved_state(&snapshot);
-        // Retain the state before a gesture, while each edit still has its own rollback snapshot
-        if key.is_none() || self.merge_key.as_deref() != key || self.undo.is_empty() {
+        // Retain the state before a gesture, while each edit still has its own rollback snapshot.
+        // A clean snapshot is the saved state, so a merged edit must not discard it
+        if key.is_none() || self.merge_key.as_deref() != key || self.undo.is_empty() || !snapshot.modified {
             self.undo.push(snapshot);
         }
 
